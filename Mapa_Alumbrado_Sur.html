@@ -39,6 +39,13 @@ html,body{height:100%;background:#0b1622;color:#e2eaf4;font-family:'Segoe UI',Ar
 .mun-item:hover{background:#162032;}
 .mun-prov-tag{font-size:.63rem;color:#4a7aaa;white-space:nowrap;flex-shrink:0;}
 .mun-empty{padding:8px 10px;font-size:.72rem;color:#4a7aaa;}
+#mun-chips{display:flex;flex-wrap:wrap;gap:4px;margin-top:6px;}
+#mun-chips:empty{display:none;}
+.mun-chip{display:inline-flex;align-items:center;gap:6px;background:#162a42;border:1px solid #2b4a6e;color:#cfe3fb;border-radius:12px;padding:2px 4px 2px 9px;font-size:.68rem;}
+.mun-chip b{cursor:pointer;color:#7a99bb;font-weight:700;padding:0 4px;}
+.mun-chip b:hover{color:#ef4444;}
+.mc-prov{color:#4a7aaa;font-size:.6rem;margin-left:3px;}
+.mun-item.sel{background:#12304f;color:#8cc8ff;}
 .legend-item{display:flex;align-items:center;gap:8px;cursor:pointer;border-radius:6px;padding:4px 6px;margin:0 -6px;transition:background .15s;}
 .legend-item:hover{background:rgba(59,158,255,.08);}
 .legend-item.hidden{opacity:.35;}
@@ -156,6 +163,7 @@ html,body{height:100%;background:#0b1622;color:#e2eaf4;font-family:'Segoe UI',Ar
           <span id="mun-clear" onclick="clearMun()">&#10005;</span>
           <div id="mun-drop"></div>
         </div>
+        <div id="mun-chips"></div>
       </div>
       <div class="sb-section">
         <div class="sb-label">Estado / Acci&oacute;n</div>
@@ -194,7 +202,7 @@ var COLOR_ESTADO={
   sustituida:'#f59e0b', nueva:'#a855f7'
 };
 var activeEstados=new Set(['Encendida','Apagada','Normalizada','Sustituida','Instalacion Nueva']);
-var currentProv='', currentMun='';
+var currentProv='', currentMuns=[];
 var viewMode='cluster';
 
 // ── Mapa Leaflet ──────────────────────────────────────────────────
@@ -363,12 +371,13 @@ function setTile(t){
 
 // ── Filtros ───────────────────────────────────────────────────────
 function applyFilters(){
-  var prov=currentProv, mun=currentMun;
+  var prov=currentProv, munSet=null;
+  if(currentMuns.length){ munSet={}; currentMuns.forEach(function(k){munSet[k]=1;}); }
   var okE=LBL.map(function(l){return activeEstados.has(l);});
   var vis=[];
   for(var j=0;j<MN.length;j++){
     if(prov && PN[MP[j]]!==prov) continue;
-    if(mun  && MN[j]!==mun) continue;
+    if(munSet && !munSet[MN[j]+'||'+PN[MP[j]]]) continue;
     for(var i=MS[j];i<MS[j+1];i++){ if(okE[KD[KK[i]][0]]) vis.push(i); }
   }
   visIdx=vis;
@@ -408,9 +417,9 @@ function updateSidebar(){
 // ── Provincia / Municipio ─────────────────────────────────────────
 function onProvChange(){
   currentProv=document.getElementById('prov-sel').value;
-  currentMun='';
+  currentMuns=[];
   document.getElementById('mun-input').value='';
-  document.getElementById('mun-clear').style.display='none';
+  renderMunChips(); updateMunClear();
   if(currentProv){
     var bb=getBoundsProv(currentProv);
     if(bb) map.fitBounds(bb,{padding:[20,20]});
@@ -423,42 +432,73 @@ function getBoundsProv(prov){
 var munDropTimer=null;
 function onMunInput(){
   var q=document.getElementById('mun-input').value.toUpperCase();
-  document.getElementById('mun-clear').style.display=q?'block':'none';
-  var muns=currentProv?(PROV_MUNS[currentProv]||[]):Object.values(PROV_MUNS).flat();
-  var filtered=muns.filter(function(m){return m.toUpperCase().indexOf(q)>=0;}).slice(0,30);
-  renderMunDrop(filtered);
+  updateMunClear();
+  renderMunDrop(munList(q).slice(0,60));
 }
-function renderMunDrop(muns){
+function renderMunDrop(items){
+  munShown=items;
   var drop=document.getElementById('mun-drop');
-  if(!muns.length){ drop.innerHTML='<div class="mun-empty">Sin resultados</div>'; drop.style.display='block'; return; }
-  drop.innerHTML=muns.map(function(m){
-    var prov=Object.keys(PROV_MUNS).find(function(p){return (PROV_MUNS[p]||[]).indexOf(m)>=0;})||'';
-    return '<div class="mun-item" onmousedown="selectMun(\'' +m.replace(/'/g,"\\'")+'\')">'
-      +'<span>'+m+'</span><span class="mun-prov-tag">'+prov+'</span></div>';
+  if(!items.length){ drop.innerHTML='<div class="mun-empty">Sin resultados</div>'; drop.style.display='block'; return; }
+  drop.innerHTML=items.map(function(it,k){
+    var sel=currentMuns.indexOf(munKey(it[0],it[1]))>=0;
+    return '<div class="mun-item'+(sel?' sel':'')+'" data-k="'+k+'" onmousedown="event.preventDefault();toggleMunIdx(this)">'
+      +'<span>'+(sel?'&#10003; ':'')+it[0]+'</span><span class="mun-prov-tag">'+it[1]+'</span></div>';
   }).join('');
   drop.style.display='block';
 }
 function showMunDrop(){
-  var q=document.getElementById('mun-input').value.toUpperCase();
-  var muns=currentProv?(PROV_MUNS[currentProv]||[]):[];
-  if(muns.length) renderMunDrop(muns.slice(0,30));
+  var items=currentProv?munList(''):[];
+  if(items.length) renderMunDrop(items.slice(0,60));
 }
 function delayHideDrop(){ munDropTimer=setTimeout(function(){ document.getElementById('mun-drop').style.display='none'; },200); }
-function selectMun(m){
-  clearTimeout(munDropTimer);
-  currentMun=m;
-  document.getElementById('mun-input').value=m;
-  document.getElementById('mun-clear').style.display='block';
-  document.getElementById('mun-drop').style.display='none';
-  var bb=boundsOf(function(j){ return MN[j]===m; });
+// currentMuns: municipios activos, claves 'MUNICIPIO||PROVINCIA' (se pueden activar varios a la vez)
+var munShown=[];
+function munKey(m,p){ return m+'||'+p; }
+function munList(q){
+  var out=[], provs=currentProv?[currentProv]:Object.keys(PROV_MUNS);
+  provs.forEach(function(p){ (PROV_MUNS[p]||[]).forEach(function(m){ if(!q||m.toUpperCase().indexOf(q)>=0) out.push([m,p]); }); });
+  return out;
+}
+function updateMunClear(){
+  document.getElementById('mun-clear').style.display=(currentMuns.length||document.getElementById('mun-input').value)?'block':'none';
+}
+function renderMunChips(){
+  document.getElementById('mun-chips').innerHTML=currentMuns.map(function(k,i){
+    var a=k.split('||');
+    return '<span class="mun-chip"><span>'+a[0]+(currentProv?'':'<span class="mc-prov">'+a[1]+'</span>')+'</span>'
+      +'<b data-i="'+i+'" onclick="removeMunIdx(this)" title="Quitar">&#10005;</b></span>';
+  }).join('');
+}
+function refreshMunDrop(){
+  var drop=document.getElementById('mun-drop');
+  if(drop.style.display==='block'){ var sc=drop.scrollTop; renderMunDrop(munShown); drop.scrollTop=sc; }
+}
+function fitMuns(){
+  if(!currentMuns.length) return;
+  var bb=boundsOf(function(j){ return currentMuns.indexOf(munKey(MN[j],PN[MP[j]]))>=0; });
   if(bb) map.fitBounds(bb,{padding:[30,30]});
+}
+function toggleMunIdx(el){
+  var it=munShown[+el.getAttribute('data-k')]; if(it) toggleMun(it[0],it[1]);
+}
+function toggleMun(m,p){
+  clearTimeout(munDropTimer);
+  var k=munKey(m,p), i=currentMuns.indexOf(k);
+  if(i>=0) currentMuns.splice(i,1); else currentMuns.push(k);
+  renderMunChips(); updateMunClear(); refreshMunDrop(); fitMuns();
   applyFilters();
 }
+function removeMunIdx(el){
+  currentMuns.splice(+el.getAttribute('data-i'),1);
+  renderMunChips(); updateMunClear(); refreshMunDrop(); fitMuns();
+  applyFilters();
+}
+function selectMun(m){ var p=Object.keys(PROV_MUNS).filter(function(x){return currentProv?x===currentProv:true;}).find(function(x){return (PROV_MUNS[x]||[]).indexOf(m)>=0;}); if(p) toggleMun(m,p); }
 function clearMun(){
-  currentMun='';
+  currentMuns=[];
   document.getElementById('mun-input').value='';
-  document.getElementById('mun-clear').style.display='none';
   document.getElementById('mun-drop').style.display='none';
+  renderMunChips(); updateMunClear();
   applyFilters();
 }
 
