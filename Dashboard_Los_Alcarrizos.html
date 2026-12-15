@@ -82,7 +82,7 @@ button.btn:hover{background:#1d4070}
   </div>
  <div id="content">
   <div id="sidebar">
-   <div class="sec"><div class="lbl">Zona seleccionada</div><select id="zsel"></select></div>
+   <div class="sec"><div class="lbl">Zona seleccionada</div><select id="zsel"></select><button class="btn" id="btn-reset" style="margin-top:8px;width:100%;background:#7a2a2a;border-color:#c0504d">&#10005; Quitar filtro (estado original)</button></div>
    <div class="sec"><div class="lbl">Colorear pol&iacute;gonos por</div><select id="metric"></select>
      <label class="opt" style="margin-top:6px"><input type="checkbox" id="pct"> Normalizar por km&sup2;</label></div>
    <div class="sec"><div class="lbl">Capas</div>
@@ -237,6 +237,16 @@ document.getElementById('pz-all').onclick=function(){setPZ(function(){return tru
 document.getElementById('pz-none').onclick=function(){setPZ(function(){return false})};
 document.getElementById('pz-sel').onclick=function(){if(selId)setPZ(function(i){return i===selId})};
 
+document.getElementById('btn-reset').onclick=function(){
+ select(null);
+ SPOFF={};spMode='estado';document.getElementById('spmode').value='estado';
+ setPZ(function(){return true});
+ [].forEach.call(document.querySelectorAll('#lampopts input'),function(c){c.checked=true;lampOn[c.dataset.e]=1});
+ var pc=document.getElementById('pct');pc.checked=false;perKm=false;
+ cur=METRICS[0];document.getElementById('metric').value='0';
+ paint();refreshPts();if(document.getElementById('l-sp').checked)spLegend();spLayer.draw();
+ map.fitBounds(L.featureGroup(Object.keys(polys).map(function(k){return polys[k]})).getBounds());
+};
 // ---- heat & points
 var heat=L.heatLayer([],{radius:20,blur:28,maxZoom:17,max:10,minOpacity:.18,gradient:{0.15:'#2c4f9e',0.35:'#1fa3c9',0.55:'#5fe0a0',0.72:'#f7e34a',0.88:'#ff9a2e',1:'#e8312f'}});
 function tuneHeat(){var z=map.getZoom(),mpp=156543*Math.cos(18.52*Math.PI/180)/Math.pow(2,z),r=Math.max(6,Math.min(60,95/mpp));heat.setOptions({maxZoom:z,max:130,radius:r,blur:r*.9});}
