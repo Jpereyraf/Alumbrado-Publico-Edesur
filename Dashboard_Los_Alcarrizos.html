@@ -102,7 +102,6 @@ button.btn:hover{background:#1d4070}
      <div id="lampopts"></div></div>
    <div class="sec"><div class="lbl">Fondo</div>
      <label class="opt"><input type="radio" name="bm" value="sat" checked> Sat&eacute;lite (Google)</label>
-     <label class="opt"><input type="radio" name="bm" value="dark"> Oscuro (Carto)</label>
      <label class="opt"><input type="radio" name="bm" value="osm"> Calles (OSM)</label>
      <label class="opt"><input type="radio" name="bm" value="geo"> Calles GeoSur (sin internet)</label>
      <div id="bmmsg" class="note" style="display:none;color:#ffb36b"></div>
@@ -152,13 +151,12 @@ function colorOf(v,mx,mn){var t=mx>mn?(v-mn)/(mx-mn):0;return RAMP[Math.min(RAMP
 
 var map=L.map('map',{zoomControl:true,preferCanvas:true}).setView([18.525,-70.045],13);
 var BM={sat:L.tileLayer('https://{s}.google.com/vt/lyrs=s&x={x}&y={y}&z={z}',{subdomains:['mt0','mt1','mt2','mt3'],maxZoom:20,attribution:'Google'}),
- dark:L.tileLayer('https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png',{maxZoom:19,attribution:'&copy; OSM &copy; CARTO'}),
  osm:L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png',{attribution:'&copy; OpenStreetMap',maxZoom:19})};
 BM.sat.addTo(map);
 map.createPane('zonas').style.zIndex=410;map.createPane('lamp').style.zIndex=450;map.createPane('pts').style.zIndex=440;map.createPane('lbl').style.zIndex=470;
 
 var streetsLayer=(function(){var r=L.canvas({padding:.3}),g=L.layerGroup();DB.streets.forEach(function(s){var x=s[0],y=s[1],pts=[[y/1e5,x/1e5]];for(var i=2;i<s.length;i+=2){x+=s[i];y+=s[i+1];pts.push([y/1e5,x/1e5]);}g.addLayer(L.polyline(pts,{renderer:r,color:'#8fb4d9',weight:1,opacity:.75,interactive:false}));});return g})();
-var bmCur='sat',bmErr=0,bmOk=0,FALL=['sat','osm','dark','geo'];
+var bmCur='sat',bmErr=0,bmOk=0,FALL=['sat','osm','geo'];
 function setBM(k){bmCur=k;Object.keys(BM).forEach(function(x){map.removeLayer(BM[x])});map.removeLayer(streetsLayer);if(k==='geo'){streetsLayer.addTo(map);map.getContainer().style.background='#0b1622'}else{BM[k].addTo(map);BM[k].bringToBack();}
  [].forEach.call(document.querySelectorAll('input[name=bm]'),function(r){r.checked=r.value===k});bmErr=0;bmOk=0;}
 Object.keys(BM).forEach(function(k){BM[k].on('tileload',function(){bmOk++});BM[k].on('tileerror',function(){bmErr++;if(k===bmCur&&bmOk===0&&bmErr>=4){var n=FALL[FALL.indexOf(k)+1]||'geo';var m=document.getElementById('bmmsg');m.style.display='block';m.textContent='No se pudo cargar el fondo "'+k+'" (red bloqueada). Cambi\u00e9 autom\u00e1ticamente a "'+n+'".';setBM(n);}})});
