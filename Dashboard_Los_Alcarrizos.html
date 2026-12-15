@@ -182,7 +182,7 @@ function paint(){
 }
 var lg=L.control({position:'bottomleft'});
 lg.onAdd=function(){this._d=L.DomUtil.create('div','legend');return this._d};lg.addTo(map);
-function legend(mn,mx){if(cur.none){lg._d.innerHTML='<b>Sin colorear</b><br>Toca una tarjeta para colorear<br>por esa m\u00e9trica';return;}var h='<b>'+cur.l+(perKm&&!cur.pct?' / km²':'')+'</b><br>';for(var i=0;i<RAMP.length;i++){var a=mn+(mx-mn)*i/RAMP.length;h+='<i style="background:'+RAMP[i]+'"></i>'+(cur.pct?a.toFixed(1)+'%':nf.format(Math.round(a)))+'+<br>';}lg._d.innerHTML=h;}
+function legend(mn,mx){if(cur.none){lg._d.innerHTML='<b>Sin colorear</b><br>Toca una tarjeta para colorear<br>por esa m\u00e9trica';return;}var h='<b>'+cur.l+(perKm&&!cur.pct?' / km²':'')+'</b><br>';for(var i=RAMP.length-1;i>=0;i--){var a=mn+(mx-mn)*i/RAMP.length;h+='<i style="background:'+RAMP[i]+'"></i>'+(cur.pct?a.toFixed(1)+'%':nf.format(Math.round(a)))+'+<br>';}lg._d.innerHTML=h;}
 
 // ---- selects / controls
 var sel=document.getElementById('metric');METRICS.forEach(function(m,i){sel.innerHTML+='<option value="'+i+'">'+m.l+'</option>'});
@@ -210,22 +210,22 @@ var SPMODES={
  tipo:{n:['Otros (medidor)','Conexi\u00f3n directa','Bonoluz','Prepago'],c:['#3b9eff','#ff3b6b','#ffd23f','#2dd4bf'],f:function(f){return (f&8)?1:(f&16)?2:(f&32)?3:0}},
  cli:{n:['Otros / sin dato','Dom\u00e9stico','Comercial','Industrial','Gobierno/Ayunt.'],c:['#64748b','#3b9eff','#f59e0b','#ef4444','#a855f7'],f:function(f){var v=(f>>6)&7;return v>4?0:v}}
 };
-var spMode='estado',PZ={};Z.forEach(function(z){PZ[z.id]=1});
+var SPOFF={};var spMode='estado',PZ={};Z.forEach(function(z){PZ[z.id]=1});
 var SPLayer=L.Layer.extend({
  onAdd:function(m){this._m=m;this._c=L.DomUtil.create('canvas','leaflet-zoom-hide');m.getPane('pts').appendChild(this._c);m.on('moveend zoomend resize',this.draw,this);m.on('zoomstart',function(){this._c.style.visibility='hidden'},this);this.draw();},
  onRemove:function(m){L.DomUtil.remove(this._c);m.off('moveend zoomend resize',this.draw,this);},
  draw:function(){var m=this._m,s=m.getSize(),c=this._c;c.width=s.x;c.height=s.y;L.DomUtil.setPosition(c,m.containerPointToLayerPoint([0,0]));c.style.visibility='visible';
-  var g=c.getContext('2d'),b=m.getBounds(),z=m.getZoom(),r=z>=17?3.5:z>=16?2.8:z>=15?2.2:z>=14?1.7:1.2,md=SPMODES[spMode],n=md.c.length,zid=0;
+  var g=c.getContext('2d'),b=m.getBounds(),z=m.getZoom(),r=z>=18?6:z>=17?5:z>=16?4:z>=15?3.2:z>=14?2.6:z>=13?2:1.5,md=SPMODES[spMode],n=md.c.length,zid=0;
   var W=b.getWest(),E=b.getEast(),S=b.getSouth(),N=b.getNorth(),ox=m.containerPointToLayerPoint([0,0]);
   var buckets=[];for(var k=0;k<n;k++)buckets.push([]);
-  for(var i=0;i<SPN;i++){var x=SX[i],y=SY[i];if(x<W||x>E||y<S||y>N)continue;var f=SF[i];if(!PZ[f>>9])continue;buckets[md.f(f)].push(i);}
-  for(k=0;k<n;k++){g.fillStyle=md.c[k];var a=buckets[k];for(var j=0;j<a.length;j++){var p=m.latLngToContainerPoint([SY[a[j]],SX[a[j]]]);if(r>2.5){g.beginPath();g.arc(p.x,p.y,r,0,6.283);g.fill();}else g.fillRect(p.x-r,p.y-r,2*r,2*r);}}
+  for(var i=0;i<SPN;i++){var x=SX[i],y=SY[i];if(x<W||x>E||y<S||y>N)continue;var f=SF[i];if(!PZ[f>>9])continue;var kk=md.f(f);if(SPOFF[spMode+kk])continue;buckets[kk].push(i);}
+  g.lineWidth=r>=2.6?1:0;g.strokeStyle='rgba(8,16,30,.85)';for(k=0;k<n;k++){g.fillStyle=md.c[k];var a=buckets[k];for(var j=0;j<a.length;j++){var p=m.latLngToContainerPoint([SY[a[j]],SX[a[j]]]);if(r>=2){g.beginPath();g.arc(p.x,p.y,r,0,6.283);g.fill();if(g.lineWidth)g.stroke();}else g.fillRect(p.x-r,p.y-r,2*r,2*r);}}
  }
 });
 var spLayer=new SPLayer();
 function spLegend(){var md=SPMODES[spMode],cnt=md.c.map(function(){return 0});
  for(var i=0;i<SPN;i++){var f=SF[i];if(!PZ[f>>9])continue;cnt[md.f(f)]++;}
- document.getElementById('splegend').innerHTML=md.n.map(function(nm,k){return '<div class="opt" style="cursor:default"><span class="dot" style="background:'+md.c[k]+'"></span>'+nm+'<span style="margin-left:auto;color:#7a99bb">'+nf.format(cnt[k])+'</span></div>'}).join('');}
+ document.getElementById('splegend').innerHTML=md.n.map(function(nm,k){var off=SPOFF[spMode+k];return '<div class="opt" data-k="'+k+'" title="Clic: mostrar / ocultar" style="cursor:pointer;'+(off?'opacity:.4;text-decoration:line-through':'')+'"><span class="dot" style="background:'+(off?'transparent;border:1px solid '+md.c[k]:md.c[k])+'"></span>'+nm+'<span style="margin-left:auto;color:#7a99bb">'+nf.format(cnt[k])+'</span></div>'})  .join('');[].forEach.call(document.querySelectorAll('#splegend .opt'),function(e){e.onclick=function(){var q=spMode+e.dataset.k;SPOFF[q]=!SPOFF[q];spLegend();spLayer.draw()}});}
 function refreshPts(){if(document.getElementById('l-sp').checked){spLegend();spLayer.draw()}if(document.getElementById('l-lamp').checked)drawLamps();if(document.getElementById('l-heat').checked)updHeat();}
 document.getElementById('l-sp').onchange=function(){document.getElementById('spctl').style.display=this.checked?'block':'none';if(this.checked){map.addLayer(spLayer);spLegend()}else map.removeLayer(spLayer)};
 document.getElementById('spmode').onchange=function(){spMode=this.value;spLegend();spLayer.draw()};
