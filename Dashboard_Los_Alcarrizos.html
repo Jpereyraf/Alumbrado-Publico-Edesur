@@ -101,9 +101,9 @@ button.btn:hover{background:#1d4070}
    <div class="sec" id="lampfilter" style="display:none"><div class="lbl">Estado de l&aacute;mparas</div>
      <div id="lampopts"></div></div>
    <div class="sec"><div class="lbl">Fondo</div>
-     <label class="opt"><input type="radio" name="bm" value="sat"> Sat&eacute;lite (Google)</label>
+     <label class="opt"><input type="radio" name="bm" value="sat" checked> Sat&eacute;lite (Google)</label>
      <label class="opt"><input type="radio" name="bm" value="dark"> Oscuro (Carto)</label>
-     <label class="opt"><input type="radio" name="bm" value="osm" checked> Calles (OSM)</label>
+     <label class="opt"><input type="radio" name="bm" value="osm"> Calles (OSM)</label>
      <label class="opt"><input type="radio" name="bm" value="geo"> Calles GeoSur (sin internet)</label>
      <div id="bmmsg" class="note" style="display:none;color:#ffb36b"></div>
      <label class="opt" style="margin-top:6px">Opacidad pol&iacute;gonos <input type="range" id="op" min="0" max="90" value="25" style="flex:1"></label>
@@ -154,11 +154,11 @@ var map=L.map('map',{zoomControl:true,preferCanvas:true}).setView([18.525,-70.04
 var BM={sat:L.tileLayer('https://{s}.google.com/vt/lyrs=s&x={x}&y={y}&z={z}',{subdomains:['mt0','mt1','mt2','mt3'],maxZoom:20,attribution:'Google'}),
  dark:L.tileLayer('https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png',{maxZoom:19,attribution:'&copy; OSM &copy; CARTO'}),
  osm:L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png',{attribution:'&copy; OpenStreetMap',maxZoom:19})};
-BM.osm.addTo(map);
+BM.sat.addTo(map);
 map.createPane('zonas').style.zIndex=410;map.createPane('lamp').style.zIndex=450;map.createPane('pts').style.zIndex=440;map.createPane('lbl').style.zIndex=470;
 
 var streetsLayer=(function(){var r=L.canvas({padding:.3}),g=L.layerGroup();DB.streets.forEach(function(s){var x=s[0],y=s[1],pts=[[y/1e5,x/1e5]];for(var i=2;i<s.length;i+=2){x+=s[i];y+=s[i+1];pts.push([y/1e5,x/1e5]);}g.addLayer(L.polyline(pts,{renderer:r,color:'#8fb4d9',weight:1,opacity:.75,interactive:false}));});return g})();
-var bmCur='osm',bmErr=0,bmOk=0,FALL=['osm','sat','dark','geo'];
+var bmCur='sat',bmErr=0,bmOk=0,FALL=['sat','osm','dark','geo'];
 function setBM(k){bmCur=k;Object.keys(BM).forEach(function(x){map.removeLayer(BM[x])});map.removeLayer(streetsLayer);if(k==='geo'){streetsLayer.addTo(map);map.getContainer().style.background='#0b1622'}else{BM[k].addTo(map);BM[k].bringToBack();}
  [].forEach.call(document.querySelectorAll('input[name=bm]'),function(r){r.checked=r.value===k});bmErr=0;bmOk=0;}
 Object.keys(BM).forEach(function(k){BM[k].on('tileload',function(){bmOk++});BM[k].on('tileerror',function(){bmErr++;if(k===bmCur&&bmOk===0&&bmErr>=4){var n=FALL[FALL.indexOf(k)+1]||'geo';var m=document.getElementById('bmmsg');m.style.display='block';m.textContent='No se pudo cargar el fondo "'+k+'" (red bloqueada). Cambi\u00e9 autom\u00e1ticamente a "'+n+'".';setBM(n);}})});
@@ -238,8 +238,10 @@ document.getElementById('pz-none').onclick=function(){setPZ(function(){return fa
 document.getElementById('pz-sel').onclick=function(){if(selId)setPZ(function(i){return i===selId})};
 
 // ---- heat & points
-var heat=L.heatLayer([],{radius:14,blur:18,maxZoom:16,max:60,minOpacity:.25});
-function updHeat(){var g={};for(var i=0;i<SPN;i++){if(!PZ[SF[i]>>9])continue;var k=Math.round(SX[i]*1e3)+','+Math.round(SY[i]*1e3),h=g[k]||(g[k]=[0,0,0]);h[0]+=SY[i];h[1]+=SX[i];h[2]++;}heat.setLatLngs(Object.keys(g).map(function(k){var h=g[k];return [h[0]/h[2],h[1]/h[2],h[2]]}));}
+var heat=L.heatLayer([],{radius:20,blur:28,maxZoom:17,max:10,minOpacity:.18,gradient:{0.15:'#2c4f9e',0.35:'#1fa3c9',0.55:'#5fe0a0',0.72:'#f7e34a',0.88:'#ff9a2e',1:'#e8312f'}});
+function tuneHeat(){var z=map.getZoom(),mpp=156543*Math.cos(18.52*Math.PI/180)/Math.pow(2,z),r=Math.max(6,Math.min(60,95/mpp));heat.setOptions({maxZoom:z,max:130,radius:r,blur:r*.9});}
+map.on('zoomend',function(){if(map.hasLayer(heat)){tuneHeat();heat.redraw();}});
+function updHeat(){tuneHeat();var a=[];for(var i=0;i<SPN;i++){if(PZ[SF[i]>>9])a.push([SY[i],SX[i],1]);}heat.setLatLngs(a);}
 document.getElementById('l-heat').onchange=function(){if(this.checked){updHeat();map.addLayer(heat)}else map.removeLayer(heat)};
 
 // ---- detail panel
