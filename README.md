@@ -8,6 +8,7 @@ Dashboards interactivos desarrollados para el seguimiento y análisis del alumbr
 |---|---|
 | [`Dashboard_Lamparas_Sur.html`](./Dashboard_Lamparas_Sur.html) | Dashboard de lámparas para la región Sur. |
 | [`Dashboard_Mapa_Lamparas.html`](./Dashboard_Mapa_Lamparas.html) | Mapa interactivo de lámparas de alumbrado público. |
+| [`Dashboard_Los_Alcarrizos.html`](./Dashboard_Los_Alcarrizos.html) | Dashboard por polígono de la nueva división territorial de Los Alcarrizos: suministros, clientes, conexiones directas, Bonoluz y alumbrado público. Polígonos en [`zonas_alcarrizos.geojson`](./zonas_alcarrizos.geojson). |
 
 ## Cómo verlos
 
